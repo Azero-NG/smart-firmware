@@ -34,6 +34,12 @@
 - 可访问 2.4 GHz 局域网；
 - CT30W 已经通过原厂方式接入这个局域网，并且能正常在线。
 
+macOS Apple Silicon（M 系列）还需要已安装 Rosetta 2：ESP8266 编译工具链是 x86_64 程序，未安装时 `./tools/build_transition.sh` 会在 `esphome compile` 阶段报 `ESP8266 builds on Apple Silicon Macs use an Intel (x86_64) compiler that requires Rosetta 2`。安装命令（若提示权限不足请加 `sudo`）：
+
+```bash
+softwareupdate --install-rosetta --agree-to-license
+```
+
 先确认 Python：
 
 ```bash
@@ -41,6 +47,8 @@ python3 --version
 ```
 
 必须是 3.12、3.13 或 3.14。若系统自带 Python 过旧，请先安装 3.12+；例如可用 `uv python install 3.13` 或发行版/Homebrew 的 Python 3.13。Debian/Ubuntu 还需要与该 Python 对应的 venv 支持。基础工具至少包括 Go、curl 和 nc。
+
+本文第 2 节起的相对路径命令（`./verify.py`、`requirements.txt`、`esphome/...`、`tools/...`、`go run ./tools/...`）都在仓库的 `CT30W/` 子目录下执行，请先 `cd CT30W`。`.venv` 建在 `CT30W/.venv`，建好后不要移动到别处（venv 内脚本的 shebang 写死了绝对路径，移动后 `.venv/bin/esphome` 会报 `bad interpreter`）。仓库根目录的 `python3 verify.py` 是全仓库自检，与本节的 `CT30W/verify.py` 不是同一个脚本。
 
 本文使用占位符：
 
@@ -315,6 +323,8 @@ echo "size=$EXPECTED_SIZE crc=$EXPECTED_CRC"
 
 设备会验证 staging 的大小和 CRC、写入并读回 eboot sector，然后自行重启。等待它重新出现在网络中，再次确认 6053 可连接。
 
+注意：固件在成功写回 eboot 后只延迟约 250 ms 就执行 `ESP.restart()`，因此未按“预期重启”处理的客户端会在断开阶段超时（例如旧版 `invoke_service.py` 在 `await client.disconnect()` 打印 `aioesphomeapi.core.TimeoutAPIError: Timeout waiting for DisconnectResponse after 10.0s` 的 traceback）。只要设备随后重新上线、6053 可连接，并且 `invoke_service.py --host "$CT30W_TRANSITION_IP"`（不带 `--service`）能正常返回服务列表，就说明迁移已经完成；不要因为这条超时输出重发 `migrate_eboot`。
+
 如果服务返回拒绝、设备没有正常重启，**不要重复执行 migrate_eboot**；保留 `build/transition-metadata.json` 和日志定位原因。
 
 ## 10. 写入最终 ESPHome
@@ -392,6 +402,8 @@ transition 暴露 `stock_boot_rollback(url)`。保持第 5 步的 paced server �
 
 | 现象 | 处理 |
 |---|---|
+| Apple Silicon Mac 编译报 `requires Rosetta 2` | 先执行 `softwareupdate --install-rosetta --agree-to-license`（权限不足加 `sudo`），再重跑 `./tools/build_transition.sh` |
+| `migrate_eboot` 调用报断开/连接超时，但设备随后重启上线 | 属预期重启现象；确认 6053 可连且 API 能列出服务即可，**不要重发** |
 | OOBE 没有 REPORT | 确认 CT30W 已在 Station 模式、IP 正确、电脑和设备可双向到达 UDP/5000 |
 | `hw_ver` 不是 `CT30_XY` | **不要继续**；当前 wrapper 不适用 |
 | HTTP 没 GET | 检查 `$THIS_PC_IP:18081` 是否从 CT30W 可达；确认 URL 是 `http://` |
