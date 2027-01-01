@@ -323,7 +323,7 @@ echo "size=$EXPECTED_SIZE crc=$EXPECTED_CRC"
 
 设备会验证 staging 的大小和 CRC、写入并读回 eboot sector，然后自行重启。等待它重新出现在网络中，再次确认 6053 可连接。
 
-注意：固件在成功写回 eboot 后只延迟约 250 ms 就执行 `ESP.restart()`，因此 `invoke_service.py` 在 `await client.disconnect()` 阶段很可能打印 `aioesphomeapi.core.TimeoutAPIError: Timeout waiting for DisconnectResponse after 10.0s` 的 traceback。只要设备随后重新上线、6053 可连接，并且 `invoke_service.py --host "$CT30W_TRANSITION_IP"`（不带 `--service`）能正常返回服务列表，就说明迁移已经完成；不要因为这条超时输出重发 `migrate_eboot`。
+注意：固件在成功写回 eboot 后只延迟约 250 ms 就执行 `ESP.restart()`，因此未按“预期重启”处理的客户端会在断开阶段超时（例如旧版 `invoke_service.py` 在 `await client.disconnect()` 打印 `aioesphomeapi.core.TimeoutAPIError: Timeout waiting for DisconnectResponse after 10.0s` 的 traceback）。只要设备随后重新上线、6053 可连接，并且 `invoke_service.py --host "$CT30W_TRANSITION_IP"`（不带 `--service`）能正常返回服务列表，就说明迁移已经完成；不要因为这条超时输出重发 `migrate_eboot`。
 
 如果服务返回拒绝、设备没有正常重启，**不要重复执行 migrate_eboot**；保留 `build/transition-metadata.json` 和日志定位原因。
 
